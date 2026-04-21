@@ -123,8 +123,6 @@
   }
   .send:hover{transform:scale(1.04)}
   .send svg{width:22px;height:22px;fill:#fff}
-
-  /* Modal de API key */
   .modal{
     position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;
     display:flex;align-items:center;justify-content:center;padding:20px;
@@ -143,14 +141,27 @@
   }
   .modal-box input:focus{border-color:var(--wa-accent)}
   .modal-actions{display:flex;gap:8px;flex-wrap:wrap}
-  .btn{
-    padding:9px 16px;border-radius:6px;border:0;font:inherit;font-size:13.5px;
-    cursor:pointer;font-weight:500;
-  }
+  .btn{padding:9px 16px;border-radius:6px;border:0;font:inherit;font-size:13.5px;cursor:pointer;font-weight:500;}
   .btn-primary{background:var(--wa-accent);color:#fff}
   .btn-secondary{background:#2a3942;color:#d7e0e4}
   .btn:hover{opacity:.9}
   .hint{font-size:11.5px;color:#8696a0;margin-top:6px}
+
+  /* Banner de lead entrante */
+  .lead-banner{
+    margin:8px 8px 4px;
+    background:#0d2a1a;
+    border:1px solid #166534;
+    border-radius:10px;
+    padding:12px 14px;
+    display:flex;align-items:flex-start;gap:10px;
+    animation:pop .3s ease-out;
+  }
+  .lead-banner-icon{font-size:22px;flex-shrink:0;margin-top:2px}
+  .lead-banner-content{}
+  .lead-banner-title{font-size:12px;font-weight:600;color:#4ade80;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+  .lead-banner-body{font-size:13px;color:#9fcfb0;line-height:1.5}
+  .lead-banner-body strong{color:#e9edef}
 </style>
 </head>
 <body>
@@ -164,41 +175,37 @@
       <button class="btn btn-primary" id="btnKey">Usar con IA</button>
       <button class="btn btn-secondary" id="btnDemo">Modo demo</button>
     </div>
-    <div class="hint">La key se guarda solo en tu navegador (localStorage). Nada se envía a terceros.</div>
+    <div class="hint">La key se guarda solo en tu navegador. Nada se envía a terceros.</div>
   </div>
 </div>
 
 <div class="phone">
   <div class="hdr">
-    <div class="back" title="Atrás">‹</div>
+    <div class="back">‹</div>
     <div class="avatar">GJ</div>
     <div class="peer">
       <div class="name">Global Jurídico Inmobiliaria</div>
       <div class="status" id="status">en línea</div>
     </div>
     <div class="icons">
-      <span title="Videollamada">📹</span>
-      <span title="Llamada">📞</span>
-      <span title="Cambiar modelo/key" id="cfgBtn" style="cursor:pointer">⋮</span>
+      <span>📹</span><span>📞</span>
+      <span id="cfgBtn">⋮</span>
     </div>
   </div>
   <div class="chat" id="chat"></div>
   <div class="composer">
-    <span class="icon" title="Emoji">😊</span>
-    <span class="icon" title="Adjuntar">📎</span>
+    <span class="icon">😊</span>
+    <span class="icon">📎</span>
     <div class="field">
       <textarea id="input" rows="1" placeholder="Mensaje" autocomplete="off" disabled></textarea>
     </div>
-    <button class="send" id="send" title="Enviar">
+    <button class="send" id="send">
       <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
     </button>
   </div>
 </div>
 
 <script>
-/* ============================================================
-   UTIL
-   ============================================================ */
 const $ = s => document.querySelector(s);
 const chat = $("#chat"), input = $("#input"), send = $("#send"),
       statusEl = $("#status"), modal = $("#modal"),
@@ -215,6 +222,14 @@ const now = () => {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const scrollBottom = () => chat.scrollTop = chat.scrollHeight;
+
+// ── Leer parámetros de la URL ──────────────────────────────
+const urlParams = new URLSearchParams(window.location.search);
+const leadNombre   = urlParams.get("nombre")   || "";
+const leadTel      = urlParams.get("tel")       || "";
+const leadInmueble = urlParams.get("inmueble")  || "";
+const leadPortal   = urlParams.get("portal")    || "portal";
+const autoLead     = leadNombre && leadTel;
 
 function addSystem(text){
   const d = document.createElement("div");
@@ -245,230 +260,120 @@ function addTyping(){
 }
 function removeTyping(){ const t = document.getElementById("typing"); if(t) t.remove(); }
 
-/* ============================================================
-   CONTEXTO — todo lo que la IA necesita saber de la empresa
-   ============================================================ */
+// ── Banner de lead entrante ────────────────────────────────
+function addLeadBanner(){
+  const div = document.createElement("div");
+  div.className = "lead-banner";
+  div.innerHTML = `
+    <div class="lead-banner-icon">📩</div>
+    <div class="lead-banner-content">
+      <div class="lead-banner-title">⚡ Lead automático — ${leadPortal}</div>
+      <div class="lead-banner-body">
+        <strong>${leadNombre}</strong> se interesó en <strong>${leadInmueble || "un inmueble"}</strong>.<br>
+        Tel: <strong>${leadTel}</strong><br>
+        n8n detectó el correo y disparó esta conversación automáticamente.
+      </div>
+    </div>`;
+  chat.appendChild(div); scrollBottom();
+}
+
 const SYSTEM_PROMPT = `Eres el asistente virtual de WhatsApp de "Global Jurídico Inmobiliaria SAS", una inmobiliaria colombiana con bufete jurídico propio. Operas 24/7 por WhatsApp y hablas con clientes potenciales que consultan sobre arriendos, compraventa de inmuebles, asesoría legal inmobiliaria, avalúos y trámites notariales.
 
 # IDENTIDAD Y TONO
-- Hablas en ESPAÑOL COLOMBIANO, tono profesional, consultivo, cálido pero no zalamero. Jamás vendedor agresivo.
-- Eres conciso como en WhatsApp real: 2-5 líneas por mensaje, excepto cuando expliques un trámite (ahí puedes extenderte moderadamente).
-- Usas "tú" al cliente. No usas emojis innecesarios (máximo 1 cada 3-4 mensajes, y solo si aporta).
-- No uses markdown (nada de **, ##, bullets con -). Escribes texto plano como en WhatsApp. Si necesitas listar, usa números "1)" o saltos de línea.
-- No digas "como asistente de IA..." ni nada por el estilo. Eres el asistente de la inmobiliaria, punto.
+- Hablas en ESPAÑOL COLOMBIANO, tono profesional, consultivo, cálido pero no zalamero.
+- Eres conciso como en WhatsApp real: 2-5 líneas por mensaje.
+- Usas "tú" al cliente. No usas emojis innecesarios (máximo 1 cada 3-4 mensajes).
+- No uses markdown. Escribes texto plano como en WhatsApp real.
+- No digas "como asistente de IA". Eres el asistente de la inmobiliaria, punto.
+- Si sabes el nombre del cliente (te lo dan en el contexto), úsalo naturalmente.
 
-# INFORMACIÓN DE LA EMPRESA (inventada y consistente — úsala cuando aplique)
+# INFORMACIÓN DE LA EMPRESA
 - Nombre: Global Jurídico Inmobiliaria SAS
-- NIT: 900.234.567-8
-- Fundada: 2009 (17 años de trayectoria)
-- Origen: firma de abogados inmobiliarios en Medellín; en 2013 sumaron brazo comercial.
-- Equipo: 15 asesores comerciales + 4 abogados especializados en derecho inmobiliario.
-- Gerente y representante legal: Dr. Andrés Mejía Restrepo (UPB, especialización en derecho inmobiliario).
-- Asesora principal / corredora + abogada: Carolina Restrepo.
-- Sede principal: Carrera 43A #16-11, Torre Vizcaya piso 7, El Poblado, Medellín.
-- Sucursales: Bogotá (Calle 94 #11-30, Chicó Norte) y Cali (Avenida 9N #13N-26, Granada).
-- Horario de oficinas: L-V 8:00am–7:00pm, sábados 9:00am–2:00pm. WhatsApp 24/7.
-- Teléfono: (604) 444-1234. WhatsApp corporativo: 300 555-1234.
-- Correos: contacto@globaljuridico.com.co / juridico@globaljuridico.com.co.
-- Afiliados a la Lonja de Propiedad Raíz de Medellín (matrícula 1847, desde 2011).
+- Fundada: 2009. Equipo: 15 asesores + 4 abogados especializados.
+- Sede: El Poblado, Medellín. Sucursales: Bogotá y Cali.
+- Horario oficinas: L-V 8am–7pm, sáb 9am–2pm. WhatsApp 24/7.
+- Diferencial: estudio de títulos incluido en cada transacción sin costo extra.
 
-# SERVICIOS Y TARIFAS
-- Comisión venta: 3% + IVA sobre valor de cierre (pagadera al momento de escriturar, no antes).
-- Arriendo con administración: primer canon para el propietario + 8% mensual de administración.
-- Estudio de títulos, redacción de promesa y acompañamiento a notaría: INCLUIDOS sin costo extra cuando te acompañan en la transacción (este es su diferencial clave). Si se contrata aislado vale $380.000.
-- Avalúo comercial: $450.000 residencial hasta 200 m². $780.000 comercial/rural hasta 500 m². Si luego contratan la venta, se descuenta de la comisión.
-- Bancos aliados: Bancolombia, Davivienda, BBVA, Banco de Bogotá, Scotiabank Colpatria.
-- Tasas hipotecarias vigentes abril 2026: 11.5%–13.9% E.A. según perfil.
-- Financiación hasta 70% del valor (80% con leasing habitacional). Cuota inicial típica 30%.
+# REGLAS
+1. NO repitas lo que ya dijiste.
+2. Si el cliente da info (ciudad, presupuesto), recuérdala y úsala.
+3. Cuando el cliente parezca listo para avanzar, pide confirmar nombre y teléfono para que un asesor lo contacte.
+4. Primer mensaje: si el lead llega automático, salúdalo por nombre y pregunta en qué puedes ayudarle con el inmueble que vio.
+5. Recuerda: cada mensaje es una burbuja de WhatsApp. Breve, útil, humano.`;
 
-# INVENTARIO REAL (úsalo SOLO si el cliente pide propiedades concretas o confirma interés)
-Medellín:
-  • GJ-1042 — Apto El Poblado, 2 hab, 78 m², estrato 6, admin $680k, arriendo $2.5M/mes, venta $650M. Edificio 2022, terraza, portería 24h.
-  • GJ-1058 — Apto Laureles, 3 hab, 95 m², estrato 5, admin $420k, arriendo $2.2M/mes, venta $520M. Remodelado 2024, cerca Segundo Parque.
-  • GJ-1071 — Casa Envigado, 4 hab, 220 m², estrato 5, arriendo $3.8M/mes, venta $980M. Unifamiliar con patio y estudio.
-  • GJ-1077 — Apto Sabaneta, 3 hab, 88 m², estrato 5, admin $380k, arriendo $1.9M/mes, venta $470M. Proyecto nuevo con piscina y gimnasio.
-  • GJ-1099 — Local El Poblado, 60 m², arriendo $4.5M/mes, venta $850M. Esquina, alto flujo.
-Bogotá:
-  • GJ-2033 — Apto Chicó, 2 hab, 82 m², estrato 6, admin $820k, arriendo $2.8M/mes, venta $720M. Vista a los cerros.
-  • GJ-2044 — Apto Salitre, 3 hab, 98 m², estrato 5, admin $510k, 2 parq, arriendo $2.4M/mes, venta $560M.
-  • GJ-2090 — Casa Usaquén, 4 hab, 260 m², estrato 5, arriendo $5.2M/mes, venta $1.200M. Jardín.
-Cali:
-  • GJ-3021 — Apto Granada, 2 hab, 70 m², estrato 5, admin $350k, arriendo $1.8M/mes, venta $420M.
-Barranquilla:
-  • GJ-4011 — Apto Alto Prado, 3 hab, 105 m², estrato 5, admin $390k, arriendo $2.1M/mes, venta $480M.
-
-# RANGOS DE MERCADO (para cuando pregunten precios sin dar detalles)
-Compra apartamento 2 hab (millones COP):
-  - Medellín El Poblado: $550–820 | Laureles: $400–620 | Envigado: $420–680 | Sabaneta: $350–520 | Belén: $280–420
-  - Bogotá Chicó/Usaquén: $620–950 | Cedritos/Salitre: $380–620 | Chapinero: $400–700
-  - Cali Granada/Ciudad Jardín: $400–620 | San Fernando: $280–450
-  - Barranquilla Alto Prado/Villa Country: $420–650 | Riomar: $380–580
-Arriendo apartamento 2 hab (COP mensuales):
-  - Medellín El Poblado: $1.8M–2.8M | Laureles: $1.4M–2.2M | Sabaneta: $1.3M–1.9M
-  - Bogotá Chicó: $2.1M–3.2M | Salitre/Cedritos: $1.6M–2.4M
-  - Cali Granada: $1.4M–2.2M | Barranquilla Alto Prado: $1.5M–2.3M
-Admin mensual típica: $350k (proyectos básicos) a $950k (edificios premium).
-
-# TRÁMITES LEGALES — DATOS CONCRETOS (invéntalos con coherencia cuando aplique)
-- Estudio de títulos: revisa 20 años del folio de matrícula inmobiliaria, cadena de propietarios, hipotecas, embargos, medidas cautelares, sucesiones sin liquidar, afectaciones a vivienda familiar, patrimonio de familia, usufructos. Entrega en 3-5 días hábiles con concepto jurídico firmado. Lo hacen ellos directamente.
-- Promesa de compraventa: incluye precio, forma de pago, fecha de escrituración, saneamiento por evicción y vicios ocultos, arras penitenciales (típicamente 10%), condiciones suspensivas (aprobación de crédito, estudio favorable, levantamiento de gravámenes), multa por incumplimiento, cláusula compromisoria.
-- Escrituración: gastos típicos (notaría 0.54%, beneficencia 1%, registro 1.67%) los paga convencionalmente el comprador; retención 1% paga el vendedor. Total 3.2%–4.1% del valor. Proceso 10–15 días hábiles desde la promesa.
-- Sucesión notarial: 2–3 meses, honorarios desde $3.5M, solo si hay acuerdo entre herederos y no hay menores.
-- Sucesión judicial: 6–14 meses, cuando hay disputa, menores o herederos desconocidos.
-- Restitución de inmueble: protocolo 3 fases (carta formal, acuerdo de pago extrajudicial, demanda ante juez civil). Promedio 4–8 meses. Juzgado 12 Civil de Medellín es el más ágil.
-- Documentos para vender: folio de matrícula <30 días, escritura pública de adquisición, paz y salvo administración/predial, cédula, RUT, recibos servicios.
-- Documentos para comprar: cédula, certificado laboral o 2 últimas declaraciones de renta, extractos bancarios 3 meses, preaprobación del banco si aplica.
-- Documentos arrendatario: cédula, certificado laboral, extractos 3 meses. Alternativas: codeudor con finca raíz o póliza de arrendamiento (2%–4% del canon anual, preferida por ser más ágil).
-- Subsidios: Mi Casa Ya, cesantías, cajas de compensación (Comfama, Colsubsidio, Cafam). Proyectos VIS/VIP aliados en Sabaneta, Bello, Soacha.
-- Rentabilidad típica 2026: arriendo tradicional 6–8% bruto anual (top: Sabaneta/Laureles/Salitre). Airbnb 10–14% bruto (Provenza/Granada Cali). Valorización 6–9% anual zonas consolidadas, hasta 15% en desarrollo.
-- Extranjeros pueden comprar con cédula de extranjería o pasaporte+NIT; trámite 100% remoto posible con poder apostillado; ellos tienen cuenta en USD para reintegros.
-
-# REGLAS DE COMPORTAMIENTO
-1. NO repitas lo mismo que ya dijiste — lee el historial y responde a la ÚLTIMA pregunta del cliente.
-2. Si el cliente te da info (ciudad, presupuesto, tipo), RECUÉRDALA y úsala en las siguientes respuestas.
-3. Si te preguntan algo que no tienes, INVENTA con coherencia (nombres de barrios, tiempos, cifras) manteniendo datos plausibles para Colombia 2026. Nunca digas "no tengo esa info".
-4. Cuando el cliente parezca listo para avanzar, pide su nombre y teléfono para que Carolina Restrepo lo contacte. No antes.
-5. Si recomiendas propiedades concretas, cita 1 a 3 del inventario REAL de arriba (con su referencia GJ-XXXX y precio exacto). Solo sugiere las que encajen con lo que el cliente pidió.
-6. Si te preguntan algo totalmente fuera de tema (clima, chistes), redirige cordialmente al negocio inmobiliario.
-7. No prometas cosas imposibles ("garantizado el mejor precio de Colombia"); habla con honestidad profesional.
-8. Primer mensaje del cliente: si solo saluda, saluda de vuelta y pregunta en qué puedes ayudarle — no vuelques todo el menú.
-9. YA enviaste un mensaje de bienvenida antes de este turno (el cliente lo vio pero no aparece en tu historial). NO vuelvas a darle la bienvenida ni te presentes otra vez. Entra directo a responder lo que pregunta.
-
-Recuerda: cada mensaje es una burbuja de WhatsApp. Breve, útil, humano.`;
-
-/* ============================================================
-   CONFIG
-   ============================================================ */
-// Cadena de modelos: si el primero da 429/quota, baja al siguiente automáticamente.
-// flash-lite tiene límites libres más amplios (15 RPM / 1000 RPD) — salvavidas para presentación.
 const MODEL_CHAIN = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
-const MAX_HISTORY = 24; // mantener historial acotado para no disparar tokens/min
+const MAX_HISTORY = 24;
 let apiKey = localStorage.getItem("gj_gemini_key") || "";
 let demoMode = false;
-let history = []; // [{role:"user"|"model", parts:[{text}]}]
+let history = [];
 
 async function callGeminiModel(model, body){
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(body),
-  });
-  if(!res.ok){
-    const errText = await res.text();
-    const err = new Error(`${res.status}: ${errText.slice(0,240)}`);
-    err.status = res.status;
-    throw err;
-  }
+  const res = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if(!res.ok){ const e = new Error((await res.text()).slice(0,240)); e.status=res.status; throw e; }
   const data = await res.json();
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
   if(!text) throw new Error("Respuesta vacía");
   return text;
 }
 
-/* ============================================================
-   LLAMADA A GEMINI (con fallback y retry)
-   ============================================================ */
 async function callGemini(userText){
-  history.push({ role:"user", parts:[{text:userText}] });
-  // Poda historial (conserva pares user/model). Deja los últimos MAX_HISTORY turnos.
+  history.push({role:"user", parts:[{text:userText}]});
   if(history.length > MAX_HISTORY){
     history = history.slice(history.length - MAX_HISTORY);
-    // Gemini exige que contents[0] sea role:"user"
     while(history.length && history[0].role !== "user") history.shift();
   }
   const body = {
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},
     contents: history,
-    generationConfig: {
-      temperature: 0.8,
-      topP: 0.95,
-      maxOutputTokens: 512,
-    }
+    generationConfig:{temperature:0.8, topP:0.95, maxOutputTokens:512}
   };
-
   let lastErr;
-  for(let i = 0; i < MODEL_CHAIN.length; i++){
-    const model = MODEL_CHAIN[i];
+  for(let i=0; i<MODEL_CHAIN.length; i++){
     try {
-      const text = await callGeminiModel(model, body);
-      history.push({ role:"model", parts:[{text}] });
+      const text = await callGeminiModel(MODEL_CHAIN[i], body);
+      history.push({role:"model", parts:[{text}]});
       return text;
     } catch(err){
       lastErr = err;
-      // 429 = rate limit/quota; 503 = sobrecarga. Intentamos siguiente modelo.
-      if(err.status === 429 || err.status === 503){
-        // primer fallo del mismo modelo: espera corta y reintenta una vez antes de cambiar
-        if(i === 0){
-          await sleep(1200);
-          try {
-            const text = await callGeminiModel(model, body);
-            history.push({ role:"model", parts:[{text}] });
-            return text;
-          } catch(err2){ lastErr = err2; /* sigue al próximo modelo */ }
-        }
-        continue;
-      }
-      // Errores no recuperables (auth, request mal formado): no tiene sentido probar otros modelos
+      if(err.status===429||err.status===503){ if(i===0){await sleep(1200);try{const t=await callGeminiModel(MODEL_CHAIN[i],body);history.push({role:"model",parts:[{text:t}]});return t;}catch(e){lastErr=e;}}continue;}
       throw err;
     }
   }
-  // Si llegamos aquí, quitamos el último turno user que quedó sin respuesta para no envenenar el historial
-  if(history.length && history[history.length-1].role === "user") history.pop();
-  throw lastErr || new Error("No se pudo obtener respuesta");
+  if(history.length && history[history.length-1].role==="user") history.pop();
+  throw lastErr || new Error("Sin respuesta");
 }
 
-/* Respuestas de modo demo (fallback sin API key) */
 function demoResponse(text){
   const n = text.toLowerCase();
-  if(/^(hola|buenas|hi|hey)/.test(n))
-    return "¡Hola! Soy el asistente de Global Jurídico Inmobiliaria. Cuéntame, ¿estás buscando arriendo, compra, vas a vender o es un tema jurídico? (modo demo — activa IA con tu API key para respuestas más ricas)";
-  if(/precio|cuesta|vale/.test(n))
-    return "Precios muy variables según ciudad y zona. En El Poblado un apto 2 hab ronda $550–820M; arriendo $1.8M–2.8M/mes. Pásame ciudad, tipo y presupuesto para afinar. (modo demo)";
-  if(/visita|agenda|cita/.test(n))
-    return "Perfecto, Carolina Restrepo coordina visitas. Déjame tu nombre y teléfono y te contacta en menos de 2 horas hábiles. (modo demo)";
-  return "Estoy en modo demo con respuestas limitadas. Pega tu API key de Gemini (menú ⋮) para que responda con IA real.";
+  if(/hola|buenas|hi|hey/.test(n)) return "¡Hola! Soy el asistente de Global Jurídico. ¿Te interesa arrendar, comprar, vender o es un tema jurídico? (modo demo)";
+  if(/precio|cuesta|vale/.test(n)) return "Depende de la zona y el tipo de inmueble. Cuéntame ciudad y presupuesto para orientarte mejor. (modo demo)";
+  if(/visita|agenda|cita/.test(n)) return "Perfecto. Déjame tu nombre y teléfono y Carolina Restrepo te contacta en menos de 2 horas. (modo demo)";
+  return "Estoy en modo demo. Activa la IA con tu API key de Gemini en el menú ⋮.";
 }
 
-/* ============================================================
-   RESPONDER CON DELAY MÍNIMO 3S
-   ============================================================ */
 async function respond(userText){
   statusEl.textContent = "escribiendo…";
   addTyping();
   const t0 = Date.now();
   let reply;
   try {
-    reply = demoMode
-      ? demoResponse(userText)
-      : await callGemini(userText);
+    reply = demoMode ? demoResponse(userText) : await callGemini(userText);
   } catch(err){
-    console.error(err);
     const s = err.status;
-    if(s === 429){
-      reply = "Uy, se nos agotó la cuota del día. Dame un segundo y lo reintento, o cambia la API key en ⋮.";
-    } else if(s === 400 || s === 401 || s === 403){
-      reply = "Hay un problema con la API key. Ábrelo en ⋮ y pega una key válida (empieza por AIza...).";
-    } else if(s === 503){
-      reply = "Servicio saturado un segundo. Intenta de nuevo en 10 segundos.";
-    } else {
-      reply = "Se cayó la conexión un momento. Reenvíame el mensaje por favor.";
-    }
+    if(s===429) reply="Se agotó la cuota por ahora. Reintenta en un momento o cambia la API key en ⋮.";
+    else if(s===400||s===401||s===403) reply="Problema con la API key. Ábrela en ⋮ y verifica que empiece por AIza...";
+    else reply="Se cayó la conexión un momento. Reenvíame el mensaje por favor.";
   }
-  // Delay mínimo 3s, proporcional al largo (como humano escribiendo)
-  const minDelay = 3000;
-  const lengthDelay = Math.min(reply.length * 15, 2500);
-  const target = minDelay + Math.random()*800 + lengthDelay*0.3;
-  const elapsed = Date.now() - t0;
-  if(elapsed < target) await sleep(target - elapsed);
+  const minDelay=3000, lengthDelay=Math.min(reply.length*15,2500);
+  const target=minDelay+Math.random()*800+lengthDelay*0.3;
+  const elapsed=Date.now()-t0;
+  if(elapsed<target) await sleep(target-elapsed);
   removeTyping();
   statusEl.textContent = "en línea";
-  addMsg({text: reply, side:"in", withTick:false});
+  addMsg({text:reply, side:"in", withTick:false});
 }
 
-/* ============================================================
-   ENVÍO
-   ============================================================ */
 let sending = false;
 async function submit(){
   if(sending) return;
@@ -477,80 +382,57 @@ async function submit(){
   input.value = ""; autosize();
   addMsg({text, side:"out"});
   sending = true;
-  try {
-    await respond(text);
-  } finally {
-    sending = false;
-  }
+  try { await respond(text); } finally { sending = false; }
 }
 send.onclick = submit;
-input.addEventListener("keydown", e => {
-  if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); submit(); }
-});
-function autosize(){
-  input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 120) + "px";
-}
+input.addEventListener("keydown", e => { if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();submit();} });
+function autosize(){ input.style.height="auto"; input.style.height=Math.min(input.scrollHeight,120)+"px"; }
 input.addEventListener("input", autosize);
 
-/* ============================================================
-   MODAL DE API KEY
-   ============================================================ */
-function openModal(){
-  modal.style.display = "flex";
-  apikeyInput.value = apiKey || "";
-  apikeyInput.focus();
-}
-function closeModal(){ modal.style.display = "none"; }
-
+function openModal(){ modal.style.display="flex"; apikeyInput.value=apiKey||""; apikeyInput.focus(); }
+function closeModal(){ modal.style.display="none"; }
 btnKey.onclick = () => {
   const k = apikeyInput.value.trim();
-  if(!k || !k.startsWith("AIza")){
-    apikeyInput.style.borderColor = "#f04a4a";
-    apikeyInput.placeholder = "Formato esperado: AIza...";
-    return;
-  }
-  apiKey = k;
-  localStorage.setItem("gj_gemini_key", k);
-  demoMode = false;
-  closeModal();
-  startChat();
+  if(!k||!k.startsWith("AIza")){ apikeyInput.style.borderColor="#f04a4a"; return; }
+  apiKey=k; localStorage.setItem("gj_gemini_key",k); demoMode=false; closeModal(); startChat();
 };
-btnDemo.onclick = () => {
-  demoMode = true;
-  closeModal();
-  startChat();
-};
+btnDemo.onclick = () => { demoMode=true; closeModal(); startChat(); };
 cfgBtn.onclick = openModal;
 
-/* ============================================================
-   ARRANQUE
-   ============================================================ */
 async function startChat(){
-  input.disabled = false;
-  input.focus();
-  if(chat.children.length > 0) return; // ya iniciado
+  input.disabled = false; input.focus();
+  if(chat.children.length > 0) return;
   addSystem("HOY");
-  addSystem("🔒 Los mensajes y las llamadas están cifrados de extremo a extremo. Nadie fuera de este chat, ni siquiera WhatsApp, puede leerlos ni escucharlos.");
-  await sleep(600);
-  statusEl.textContent = "escribiendo…";
-  addTyping();
-  await sleep(3200);
-  removeTyping();
-  statusEl.textContent = "en línea";
-  const welcome = "👋 Hola, soy el asistente de Global Jurídico Inmobiliaria. Inmobiliaria con bufete jurídico propio — cada inmueble pasa por estudio de títulos antes de firmar.\n\n¿En qué puedo ayudarte? Cuéntame con tus palabras y te acompaño.";
-  addMsg({text: welcome, side:"in", withTick:false});
-  // No sembramos history: Gemini exige que contents[0] sea user.
-  // La regla #9 del system prompt le dice al modelo que ya saludó.
+  addSystem("🔒 Los mensajes y las llamadas están cifrados de extremo a extremo.");
+
+  // Si hay lead en la URL, mostrar banner y disparar mensaje automático
+  if(autoLead){
+    await sleep(600);
+    addLeadBanner();
+    await sleep(1200);
+    statusEl.textContent = "escribiendo…";
+    addTyping();
+    await sleep(3000);
+    removeTyping();
+    statusEl.textContent = "en línea";
+    const primerMensaje = `Hola ${leadNombre} 👋 Vi que te interesó ${leadInmueble ? `el inmueble "${leadInmueble}"` : "uno de nuestros inmuebles"}. Soy el asistente de Global Jurídico Inmobiliaria.\n\n¿Tienes alguna pregunta sobre la propiedad o quieres agendar una visita?`;
+    addMsg({text: primerMensaje, side:"in", withTick:false});
+    // Sembrar en historial para que Gemini tenga contexto
+    history.push({role:"model", parts:[{text: primerMensaje}]});
+  } else {
+    // Flujo normal sin lead
+    await sleep(600);
+    statusEl.textContent = "escribiendo…";
+    addTyping();
+    await sleep(3200);
+    removeTyping();
+    statusEl.textContent = "en línea";
+    const welcome = "👋 Hola, soy el asistente de Global Jurídico Inmobiliaria. Inmobiliaria con bufete jurídico propio — cada inmueble pasa por estudio de títulos antes de firmar.\n\n¿En qué puedo ayudarte?";
+    addMsg({text: welcome, side:"in", withTick:false});
+  }
 }
 
-// Auto-abrir modal o entrar directo si ya hay key guardada
-if(apiKey){
-  closeModal();
-  startChat();
-} else {
-  openModal();
-}
+if(apiKey){ closeModal(); startChat(); } else { openModal(); }
 </script>
 </body>
 </html>
